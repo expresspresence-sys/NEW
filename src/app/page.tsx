@@ -1,69 +1,170 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { GIFT_CONFIG } from "@/config/giftConfig";
+import { MUSIC_TRACKS, MusicTrack } from "@/config/musicCatalog";
+import { THEMES, ThemeId } from "@/config/themes";
+import { ResponsiveBackground } from "@/components/ResponsiveBackground";
+import { YouTubeMusicPlayer } from "@/components/YouTubeMusicPlayer";
+import { EntranceScreen } from "@/components/EntranceScreen";
+import { HubScreen, WorldId } from "@/components/HubScreen";
+import { TopBar } from "@/components/TopBar";
+import { StoryWorld } from "@/components/worlds/StoryWorld";
+import { UniverseWorld } from "@/components/worlds/UniverseWorld";
+import { IslandWorld } from "@/components/worlds/IslandWorld";
+import { ReplyCapsule } from "@/components/ReplyCapsule";
 
 export default function Home() {
+  const [entered, setEntered] = useState(false);
+  const [activeWorld, setActiveWorld] = useState<WorldId>("hub");
+  const [visitedWorlds, setVisitedWorlds] = useState<WorldId[]>([]);
+  const [themeId, setThemeId] = useState<ThemeId>(GIFT_CONFIG.defaultTheme);
+  const [soundOn, setSoundOn] = useState(false);
+  const [currentTrack, setCurrentTrack] = useState<MusicTrack>(
+    MUSIC_TRACKS.entrance
+  );
+  const [fadeNonce, setFadeNonce] = useState(0);
+
+  const theme = THEMES[themeId];
+
+  const handleEnter = (withSound: boolean) => {
+    setEntered(true);
+    setSoundOn(withSound);
+    setCurrentTrack(MUSIC_TRACKS.entrance);
+  };
+
+  const handleSelectWorld = (world: WorldId) => {
+    setActiveWorld(world);
+    if (world !== "hub" && !visitedWorlds.includes(world)) {
+      setVisitedWorlds((prev) => [...prev, world]);
+    }
+    if (world === "hub") setCurrentTrack(MUSIC_TRACKS.entrance);
+    if (world === "story") setCurrentTrack(MUSIC_TRACKS.story1);
+    if (world === "universe") setCurrentTrack(MUSIC_TRACKS.story2);
+    if (world === "island") setCurrentTrack(MUSIC_TRACKS.islandWalk);
+    if (world === "reply") setCurrentTrack(MUSIC_TRACKS.replyCapsule);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handlePlayTrack = (track: MusicTrack, withFade = false) => {
+    if (withFade) {
+      setFadeNonce((n) => n + 1);
+    }
+    setCurrentTrack(track);
+    setSoundOn(true);
+  };
+
+  const handleTrackEnded = () => {
+    if (currentTrack.youtubeId === MUSIC_TRACKS.vinylVoice.youtubeId) {
+      handlePlayTrack(MUSIC_TRACKS.story2, true);
+    }
+  };
+
+  const bgImage = !entered
+    ? GIFT_CONFIG.backgrounds.entranceImage
+    : activeWorld === "story"
+    ? GIFT_CONFIG.backgrounds.storyBg
+    : activeWorld === "universe"
+    ? GIFT_CONFIG.backgrounds.universeBg
+    : activeWorld === "reply"
+    ? GIFT_CONFIG.backgrounds.replyBg
+    : GIFT_CONFIG.backgrounds.hubImage;
+
+  const rotateBg = !entered || activeWorld === "hub";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="relative min-h-[100dvh] w-full overflow-x-hidden">
+      <YouTubeMusicPlayer
+        youtubeId={currentTrack.youtubeId}
+        startSeconds={currentTrack.startSeconds}
+        endSeconds={currentTrack.endSeconds}
+        playing={soundOn}
+        fadeNonce={fadeNonce}
+        onTrackEnded={handleTrackEnded}
+      />
+
+      {activeWorld !== "island" && (
+        <ResponsiveBackground
+          imageUrl={bgImage}
+          rotateOnDesktop={rotateBg}
+          theme={theme}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+      )}
+
+      {!entered ? (
+        <EntranceScreen theme={theme} onEnter={handleEnter} />
+      ) : (
+        <>
+          <TopBar
+            theme={theme}
+            onChangeTheme={setThemeId}
+            soundOn={soundOn}
+            onToggleSound={() => setSoundOn((s) => !s)}
+            showBackToHub={activeWorld !== "hub"}
+            onBackToHub={() => handleSelectWorld("hub")}
+            nowPlayingTitle={currentTrack.title}
+          />
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeWorld}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+              {activeWorld === "hub" && (
+                <HubScreen
+                  theme={theme}
+                  visitedWorlds={visitedWorlds}
+                  onSelectWorld={handleSelectWorld}
+                />
+              )}
+
+              {activeWorld === "story" && (
+                <StoryWorld
+                  theme={theme}
+                  onBackToHub={() => handleSelectWorld("hub")}
+                  onNextWorld={() => handleSelectWorld("universe")}
+                />
+              )}
+
+              {activeWorld === "universe" && (
+                <UniverseWorld
+                  theme={theme}
+                  onBackToHub={() => handleSelectWorld("hub")}
+                  onPrevWorld={() => handleSelectWorld("story")}
+                  onNextWorld={() => handleSelectWorld("island")}
+                  onPlayTrack={handlePlayTrack}
+                  isVinylTrackActive={
+                    soundOn &&
+                    currentTrack.youtubeId === MUSIC_TRACKS.vinylVoice.youtubeId
+                  }
+                />
+              )}
+
+              {activeWorld === "island" && (
+                <IslandWorld
+                  theme={theme}
+                  onBackToHub={() => handleSelectWorld("hub")}
+                  onPrevWorld={() => handleSelectWorld("universe")}
+                  onNextWorld={() => handleSelectWorld("reply")}
+                  onPlayTrack={handlePlayTrack}
+                />
+              )}
+
+              {activeWorld === "reply" && (
+                <ReplyCapsule
+                  theme={theme}
+                  onBackToHub={() => handleSelectWorld("hub")}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </>
+      )}
+    </main>
   );
 }
